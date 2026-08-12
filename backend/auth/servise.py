@@ -24,6 +24,46 @@ class TokenData(TypedDict):
 
 class AuthService:
     @staticmethod
+    async def sign_up(data: SignupSchema, db: AsyncSession):
+        result = await db.execute(select(User).where(User.username == data.username))
+        if result.scalar_one_or_none() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Username already exists",
+            )
+
+        user = User(
+            username=data.username,
+            password=AuthService.get_password_hash(data.password),
+        )
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+
+        tokens = {
+            "access_token": AuthService.create_access_token({"username": user.username}),
+            "refresh_token": AuthService.create_refresh_token({"username": user.username}),
+        }
+        return {"message": "User registered successfully", "tokens": tokens}
+
+    @staticmethod
+    async def login(data: LoginSchema, db: AsyncSession):
+        result = await db.execute(select(User).where(User.username == data.username))
+        user = result.scalar_one_or_none()
+
+        if user is None or not AuthService.verify_password(data.password, user.password):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid username or password",
+            )
+
+        tokens = {
+            "access_token": AuthService.create_access_token({"username": user.username}),
+            "refresh_token": AuthService.create_refresh_token({"username": user.username}),
+        }
+        return {"message": "Login successful", "tokens": tokens}
+    
+    @staticmethod
     def get_password_hash(password: str) -> str:
         return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
