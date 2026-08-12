@@ -66,3 +66,26 @@ class AuthService:
             raise credentials_exception
 
         return user
+
+    
+    @staticmethod
+    async def refresh_access_token(refresh_token: str, db: AsyncSession) -> dict:
+        credentials_exception = HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate refresh token",
+        )
+        try:
+            payload = jwt.decode(refresh_token, REFRESH_SECRET_KEY, algorithms=[ALGORITHM])
+            username = payload.get("username")
+            if username is None:
+                raise credentials_exception
+        except JWTError:
+            raise credentials_exception
+
+        result = await db.execute(select(User).where(User.username == username))
+        user = result.scalar_one_or_none()
+        if user is None:
+            raise credentials_exception
+
+        new_access_token = AuthService.create_access_token({"username": user.username})
+        return {"access_token": new_access_token}
