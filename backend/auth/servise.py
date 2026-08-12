@@ -21,3 +21,26 @@ ALGORITHM = "HS256"
 
 class TokenData(TypedDict):
     username: str
+
+class AuthService:
+    @staticmethod
+    def get_password_hash(password: str) -> str:
+        return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+
+    @staticmethod
+    def verify_password(plain_password: str, hashed_password: str) -> bool:
+        return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
+
+    @staticmethod
+    def create_access_token(data: dict) -> str:
+        to_encode = data.copy()
+        expire = datetime.now(timezone.utc) + timedelta(minutes=30)
+        to_encode.update({"exp": expire})
+        return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+    @staticmethod
+    def create_refresh_token(data: dict) -> str:
+        to_encode = data.copy()
+        expire = datetime.now(timezone.utc) + timedelta(days=7)
+        to_encode.update({"exp": expire})
+        return jwt.encode(to_encode, REFRESH_SECRET_KEY, algorithm=ALGORITHM)
